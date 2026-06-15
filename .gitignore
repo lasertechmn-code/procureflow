@@ -6,6 +6,9 @@ dist/
 build/
 release/
 
+# Shareable packaged zip (large binary)
+ProcureFlow-Share/
+
 # Generated icon assets (recreated by `npm run icon`)
 build/icon.png
 public/icon.svg
