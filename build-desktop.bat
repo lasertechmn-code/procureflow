@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-rem Usage: build-desktop.bat [1|2|3] [--skip-install]
+rem Usage: build-desktop.bat [1|2|3|4] [--skip-install]
 
 set "CHOICE=%~1"
 set "SKIP_INSTALL="
@@ -25,6 +25,7 @@ echo ============================================
 echo   1. Standalone EXE ^(single portable file^)
 echo   2. Portable folder ^(release\win-unpacked^)
 echo   3. MSI installer
+echo   4. Single HTML file ^(read-only viewer to share, no install^)
 echo   Q. Quit
 echo ============================================
 set /p "CHOICE=Select an option: "
@@ -46,9 +47,29 @@ if "%CHOICE%"=="3" (
     set "LABEL=MSI installer"
     goto :build
 )
+if "%CHOICE%"=="4" goto :html
 echo Invalid option: %CHOICE%
 set "CHOICE="
 goto :menu
+
+:html
+echo.
+echo ==^> Building: Single HTML file
+
+if not defined SKIP_INSTALL (
+    echo.
+    echo ==^> Installing dependencies
+    call npm install || goto :fail
+)
+
+echo.
+echo ==^> Building read-only viewer
+call npm run build:html || goto :fail
+
+echo.
+echo ==^> Done. Share this one file ^(opens in Edge or Chrome^):
+echo   %~dp0release\ProcureFlow.html
+goto :end
 
 :build
 echo.

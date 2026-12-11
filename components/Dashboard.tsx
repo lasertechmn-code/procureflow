@@ -187,18 +187,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ requests, role, currentUse
                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-gray-500">{matchHint}</span>
               )}
           </div>
-          {/* Search scope toggle */}
-          <label className="flex items-center gap-2.5 cursor-pointer select-none w-fit">
-            <input
-              type="checkbox"
-              checked={searchAll}
-              onChange={e => setSearchAll(e.target.checked)}
-              className="w-4 h-4 accent-brand cursor-pointer"
-            />
-            <span className="text-sm font-mono text-gray-400 uppercase tracking-wide">
-              Search all PRs {!searchAll && <span className="text-gray-600">(currently: my PRs only)</span>}
-            </span>
-          </label>
+          {/* Search scope toggle (the read-only viewer always sees every PR) */}
+          {role !== 'Viewer' && (
+            <label className="flex items-center gap-2.5 cursor-pointer select-none w-fit">
+              <input
+                type="checkbox"
+                checked={searchAll}
+                onChange={e => setSearchAll(e.target.checked)}
+                className="w-4 h-4 accent-brand cursor-pointer"
+              />
+              <span className="text-sm font-mono text-gray-400 uppercase tracking-wide">
+                Search all PRs {!searchAll && <span className="text-gray-600">(currently: my PRs only)</span>}
+              </span>
+            </label>
+          )}
           {/* CTA: jump into the flattened item catalog with the current term */}
           <button
             onClick={() => onOpenExplorer({ search: searchTerm })}

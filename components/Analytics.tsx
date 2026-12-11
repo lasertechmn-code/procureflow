@@ -20,11 +20,18 @@ interface AnalyticsProps {
 }
 
 export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName, onOpenExplorer }) => {
-  const [viewMode, setViewMode] = useState<'personal' | 'global'>('personal');
+  // No signed-in user (read-only viewer): the personal view follows a requester picked from a list instead.
+  const isGuest = !currentUserName;
+  const [person, setPerson] = useState(currentUserName);
+  const [viewMode, setViewMode] = useState<'personal' | 'global'>(isGuest ? 'global' : 'personal');
+  const requesterNames = useMemo(
+    () => Array.from(new Set(requests.map(r => r.requesterName))).sort(),
+    [requests]
+  );
 
   const myRequests = useMemo(
-    () => requests.filter(r => r.requesterName === currentUserName),
-    [requests, currentUserName]
+    () => requests.filter(r => r.requesterName === person),
+    [requests, person]
   );
 
   const activeRequests = viewMode === 'personal' ? myRequests : requests;
@@ -96,13 +103,27 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
       {/* Personal vs Global toggle */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-1 bg-surface border border-border rounded-lg p-1">
-          <button
-            onClick={() => setViewMode('personal')}
-            className={`flex items-center gap-2 px-5 py-2 rounded-md text-sm font-mono uppercase tracking-wide transition-colors ${viewMode === 'personal' ? 'bg-brand text-white' : 'text-gray-400 hover:text-white'}`}
-          >
-            <User size={14} />
-            My Stats
-          </button>
+          {isGuest ? (
+            <select
+              value={viewMode === 'personal' ? person : ''}
+              onChange={e => { setPerson(e.target.value); setViewMode(e.target.value ? 'personal' : 'global'); }}
+              className={`px-4 py-2 rounded-md text-sm font-mono uppercase tracking-wide transition-colors cursor-pointer focus:outline-none ${viewMode === 'personal' ? 'bg-brand text-white' : 'bg-transparent text-gray-400 hover:text-white'}`}
+              aria-label="Show stats for one requester"
+            >
+              <option value="" className="bg-[#121214] text-white">By Requester</option>
+              {requesterNames.map(name => (
+                <option key={name} value={name} className="bg-[#121214] text-white">{name}</option>
+              ))}
+            </select>
+          ) : (
+            <button
+              onClick={() => setViewMode('personal')}
+              className={`flex items-center gap-2 px-5 py-2 rounded-md text-sm font-mono uppercase tracking-wide transition-colors ${viewMode === 'personal' ? 'bg-brand text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              <User size={14} />
+              My Stats
+            </button>
+          )}
           <button
             onClick={() => setViewMode('global')}
             className={`flex items-center gap-2 px-5 py-2 rounded-md text-sm font-mono uppercase tracking-wide transition-colors ${viewMode === 'global' ? 'bg-brand text-white' : 'text-gray-400 hover:text-white'}`}
@@ -112,16 +133,17 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
           </button>
         </div>
         <div className="text-sm font-mono text-gray-500">
-          Viewing: <span className="text-white font-bold">{viewMode === 'personal' ? currentUserName : 'All Users'}</span>
+          Viewing: <span className="text-white font-bold">{viewMode === 'personal' ? person : 'All Users'}</span>
           {viewMode === 'global' && <span className="ml-3 text-gray-600">({requests.length} total PRs)</span>}
         </div>
       </div>
 
-      {/* My Allocation vs Global card — always visible */}
+      {/* Allocation vs Global card (guests see it once a requester is picked) */}
+      {(!isGuest || viewMode === 'personal') && (
       <div className="bg-surface border border-border p-6 rounded-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div>
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">Your Allocation vs Total Spend</p>
+            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest mb-1">{isGuest ? 'Allocation vs Total Spend' : 'Your Allocation vs Total Spend'}</p>
             <div className="flex items-baseline gap-3">
               <span className="text-3xl font-bold text-white">${myTotalSpend.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               <span className="text-gray-500 font-mono">/ ${globalTotalSpend.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} total</span>
@@ -129,17 +151,18 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
             </div>
           </div>
           <div className="text-right">
-            <p className="text-xs font-mono text-gray-600 uppercase">My PRs: {myRequests.length} &nbsp;|&nbsp; All PRs: {requests.length}</p>
+            <p className="text-xs font-mono text-gray-600 uppercase">{isGuest ? 'Requester' : 'My'} PRs: {myRequests.length} &nbsp;|&nbsp; All PRs: {requests.length}</p>
           </div>
         </div>
         <div className="w-full bg-gray-800 rounded-full h-4 overflow-hidden">
           <div
             className="bg-brand h-full rounded-full transition-all duration-500"
             style={{ width: `${myPct}%` }}
-            title={`Your share: ${myPct.toFixed(1)}%`}
+            title={`${isGuest ? 'Share' : 'Your share'}: ${myPct.toFixed(1)}%`}
           />
         </div>
       </div>
+      )}
 
       {/* Top Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -240,7 +263,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="p-6 border-b border-border flex justify-between items-center bg-black/20">
               <h3 className="text-xl font-semibold text-white">
-                {viewMode === 'personal' ? 'My Request Transactions' : 'All Request Transactions'}
+                {viewMode === 'global' ? 'All Request Transactions' : isGuest ? 'Requester Transactions' : 'My Request Transactions'}
               </h3>
               <span className="text-sm font-mono text-gray-500">{activeRequests.length} records</span>
           </div>

@@ -7,20 +7,41 @@ import { Login } from './components/Login';
 import { AdminPanel } from './components/AdminPanel';
 import { ItemExplorer } from './components/ItemExplorer';
 import { getRequests, getRequestById, updateUserPassword } from './services/db';
+import { IS_VIEWER } from './services/mode';
 import { AppState, ViewState, UserRole, RequestStatus, User, ExplorerFilters } from './types';
 import { LayoutDashboard, LogOut, BarChart3, Hexagon, Bell, ShieldCheck, Lock, Sun, Moon, Package } from 'lucide-react';
 
 type Theme = 'dark' | 'light';
 
+// Browsers that block site data throw on localStorage; preferences then just don't persist.
+const readPref = (key: string): string | null => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const writePref = (key: string, value: string) => {
+  try { localStorage.setItem(key, value); } catch { /* preference not saved */ }
+};
+
+// The shareable viewer opens straight into the records as a read-only guest.
+const VIEWER_USER: User = {
+  id: 'viewer',
+  firstName: 'Guest',
+  lastName: 'Viewer',
+  jobTitle: 'Read-only',
+  role: 'Viewer',
+  username: 'viewer',
+  passwordHash: '',
+  isDefaultPassword: false
+};
+
 const App = () => {
   const [appState, setAppState] = useState<AppState>({
     currentView: 'dashboard',
     selectedRequestId: null,
-    currentUser: null
+    currentUser: IS_VIEWER ? VIEWER_USER : null
   });
 
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('procureflow_theme');
+    const saved = readPref('procureflow_theme');
     return saved === 'light' ? 'light' : 'dark';
   });
 
@@ -29,7 +50,7 @@ const App = () => {
   const [globalSearch, setGlobalSearch] = useState('');
   const [explorerFilters, setExplorerFilters] = useState<ExplorerFilters>({});
   const [uiScale, setUiScale] = useState<number>(() => {
-    const saved = localStorage.getItem('procureflow_ui_scale');
+    const saved = readPref('procureflow_ui_scale');
     return saved ? parseFloat(saved) : 1.0;
   });
   // Password Change Modal State
@@ -57,7 +78,7 @@ const App = () => {
     const root = document.documentElement;
     root.classList.remove('dark', 'light');
     root.classList.add(theme);
-    localStorage.setItem('procureflow_theme', theme);
+    writePref('procureflow_theme', theme);
   }, [theme]);
 
   const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
@@ -168,7 +189,7 @@ const App = () => {
           />
         );
       case 'analytics':
-          return <Analytics requests={data} currentUserName={`${appState.currentUser?.firstName} ${appState.currentUser?.lastName} - ${appState.currentUser?.jobTitle}`} onOpenExplorer={openExplorer} />;
+          return <Analytics requests={data} currentUserName={isViewer ? '' : `${appState.currentUser?.firstName} ${appState.currentUser?.lastName} - ${appState.currentUser?.jobTitle}`} onOpenExplorer={openExplorer} />;
       case 'item_explorer':
           return (
             <ItemExplorer
@@ -200,6 +221,7 @@ const App = () => {
 
   const showAnalytics = !!appState.currentUser;
   const isAdmin = appState.currentUser?.role === 'Admin';
+  const isViewer = appState.currentUser?.role === 'Viewer';
 
   if (!appState.currentUser) {
       return <Login onLogin={handleLogin} />;
@@ -207,7 +229,7 @@ const App = () => {
 
   const handleScaleChange = (val: number) => {
     setUiScale(val);
-    localStorage.setItem('procureflow_ui_scale', String(val));
+    writePref('procureflow_ui_scale', String(val));
   };
 
   return (
@@ -297,8 +319,8 @@ const App = () => {
           </div>
 
           <div className="flex items-center gap-6">
-             {/* Notification Bell (Not for Admin) */}
-             {!isAdmin && (
+             {/* Notification Bell (Not for Admin or the read-only viewer) */}
+             {!isAdmin && !isViewer && (
                  <div className="relative cursor-pointer" ref={notifTrayRef}>
                      <button
                          onClick={() => setShowNotifTray(prev => !prev)}
@@ -373,18 +395,27 @@ const App = () => {
                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
              </button>
 
-             <div className="text-right hidden sm:block border-r border-border pr-6">
-                 <div className="text-sm font-mono text-gray-500 uppercase tracking-wider">User ID</div>
-                 <div className="text-base font-bold text-white">{appState.currentUser.lastName}, {appState.currentUser.firstName}</div>
-             </div>
-             
-             <button 
-                onClick={handleLogout}
-                className="flex items-center gap-2 text-sm font-mono text-gray-500 hover:text-brand transition-colors uppercase tracking-wider font-bold"
-             >
-                 <LogOut size={18} />
-                 Sign Out
-             </button>
+             {isViewer ? (
+               <div className="text-right hidden sm:block">
+                   <div className="text-sm font-mono text-gray-500 uppercase tracking-wider">Read-only</div>
+                   <div className="text-base font-bold text-white whitespace-nowrap">{data.length} requests</div>
+               </div>
+             ) : (
+               <>
+                 <div className="text-right hidden sm:block border-r border-border pr-6">
+                     <div className="text-sm font-mono text-gray-500 uppercase tracking-wider">User ID</div>
+                     <div className="text-base font-bold text-white">{appState.currentUser.lastName}, {appState.currentUser.firstName}</div>
+                 </div>
+
+                 <button 
+                    onClick={handleLogout}
+                    className="flex items-center gap-2 text-sm font-mono text-gray-500 hover:text-brand transition-colors uppercase tracking-wider font-bold"
+                 >
+                     <LogOut size={18} />
+                     Sign Out
+                 </button>
+               </>
+             )}
           </div>
         </div>
       </nav>

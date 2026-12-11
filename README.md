@@ -4,8 +4,8 @@
 
 ProcureFlow is a purchase-request management application for manufacturing teams. It
 turns a messy pile of historical purchase-request spreadsheets into a fast, searchable,
-analytics-driven workflow — available as a web app and a distributable Windows desktop
-build.
+analytics-driven workflow — available as a web app, a distributable Windows desktop
+build, and a single read-only HTML file for sharing the records.
 
 ---
 
@@ -19,6 +19,7 @@ build.
 - **Persistent highlighting** — search terms stay highlighted as you navigate from the catalog into individual requests.
 - **Light / Dark theme** toggle and an adjustable **UI scale** slider.
 - **Offline-first desktop build** — Tailwind and fonts are bundled, so it runs without an internet connection.
+- **Shareable single-file viewer** — one HTML file with every record built in; opens in any browser with no sign-in or install.
 
 ---
 
@@ -72,6 +73,21 @@ policy is **Last Name + First Initial** (e.g. `JacksonG`).
 
 ---
 
+## Sharing the Records (Single HTML File)
+
+To share the historical records and analytics, build one self-contained HTML file:
+
+```powershell
+npm run build:html             # -> release/ProcureFlow.html
+.\build-desktop.bat 4          # same thing from the build menu
+```
+
+- Send the file by email or Teams, or put it on a share. Opening it in Edge or Chrome is all it takes: no install, no server, no internet.
+- It opens straight to the records with no sign-in. Dashboard, Item Catalog, Analytics (global or by requester) and request details all work; creating, editing, approving and messaging are hidden.
+- The data, styles and fonts are all inside the file (about 0.85 MB), and nothing is saved back. Rebuild and re-send it when the records change.
+
+---
+
 ## Building the Desktop App
 
 A reproducible build script packages the app into a Windows installer and a portable build:
@@ -108,7 +124,9 @@ components/
 services/
   db.ts                 # LocalStorage-backed data layer
   historicData.ts       # Normalized seed data (generated from spreadsheets)
-  itemCategory.tsx      # Consumable/Tool classification + Highlight component
+  itemCategory.tsx      # Consumable/Tool classification
+  tableTools.tsx        # Fuzzy search, highlighting, sortable table columns
+  mode.ts               # Viewer-mode flag for the single-file build
 electron/
   main.cjs              # Electron main process + splash window
   preload.cjs           # Secure preload bridge
@@ -116,6 +134,7 @@ electron/
 scripts/
   generate-icon.mjs     # Generates app icon (PNG) + favicon (SVG)
 build-desktop.ps1       # Reproducible desktop build script
+build-desktop.bat       # Build menu: portable EXE, folder, MSI, or single HTML file
 ```
 
 ---
@@ -123,6 +142,7 @@ build-desktop.ps1       # Reproducible desktop build script
 ## Notes
 
 - Data is seeded from a normalized version of the Master PR Record and persists in the
-  browser's localStorage. Clearing site data resets to the seed.
+  browser's localStorage. Clearing site data resets to the seed. The single-file viewer
+  ignores localStorage for records and always shows the data built into the file.
 - This is a demo application; authentication and the "password policy" are illustrative,
   not production security.

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:html": "tsc && vite build --mode viewer",
     "preview": "vite preview",
     "icon": "node scripts/generate-icon.mjs",
     "electron:dev": "cross-env ELECTRON_DEV=1 electron .",

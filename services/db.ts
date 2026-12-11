@@ -1,5 +1,6 @@
 import { PurchaseRequest, RequestStatus, Priority, Message, ApprovalEvent, UserRole, User } from '../types';
 import { HISTORIC_USERS, HISTORIC_REQUESTS } from './historicData';
+import { IS_VIEWER } from './mode';
 
 const STORAGE_KEY = 'procureflow_data_v6';
 const USERS_KEY = 'procureflow_users_v6';
@@ -219,6 +220,8 @@ export const adminResetPassword = (userId: string): string => {
 // --- Request Management ---
 
 export const getRequests = (): PurchaseRequest[] => {
+  // The viewer always shows the records built into the file, never an older copy left in localStorage.
+  if (IS_VIEWER) return SEED_DATA;
   const data = localStorage.getItem(STORAGE_KEY);
   if (!data) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_DATA));

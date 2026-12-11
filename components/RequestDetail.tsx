@@ -169,12 +169,15 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request, currentUs
   const canEdit = currentUserRole === 'Employee' && (request.status === RequestStatus.PENDING || request.status === RequestStatus.NEEDS_INFO || request.status === RequestStatus.REJECTED);
   const canDelete = currentUserRole === 'Employee' && request.status === RequestStatus.PENDING;
   const isESS = currentUserRole === 'ESS';
+  // The read-only viewer can't post, so the chat panel only appears when there is history to read.
+  const readOnly = currentUserRole === 'Viewer';
+  const showComms = !readOnly || request.messages.length > 0;
 
   return (
     <div className="max-w-7xl mx-auto h-[calc(100vh-80px)] grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6">
       
       {/* Left Column: Details & Timeline (2/3 width) */}
-      <div className="lg:col-span-2 flex flex-col min-h-0">
+      <div className={`${showComms ? 'lg:col-span-2' : 'lg:col-span-3'} flex flex-col min-h-0`}>
         {/* Header */}
         <div className="flex-none flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -400,6 +403,7 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request, currentUs
       </div>
 
       {/* Right Column: Chat/Activity (1/3 width) */}
+      {showComms && (
       <div className="lg:col-span-1 bg-surface border border-border flex flex-col h-full overflow-hidden shadow-sm">
         <div className="p-4 border-b border-border bg-black/20">
             <h3 className="font-bold text-white flex items-center gap-2 text-sm uppercase tracking-wider">
@@ -442,6 +446,7 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request, currentUs
         </div>
 
         {/* Chat Input */}
+        {!readOnly && (
         <div className="p-3 bg-surface border-t border-border">
              {selectedFiles.length > 0 && (
                  <div className="flex gap-2 mb-2 overflow-x-auto pb-2">
@@ -500,7 +505,9 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request, currentUs
                 </div>
             </form>
         </div>
+        )}
       </div>
+      )}
     </div>
   );
 };
