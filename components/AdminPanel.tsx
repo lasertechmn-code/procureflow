@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
 import { getUsers, addUser, adminResetPassword, generateDefaultPassword } from '../services/db';
 import { ShieldCheck, UserPlus, RefreshCw, Lock, Copy } from 'lucide-react';
+import { useSortable, SortableTh } from '../services/tableTools';
+
+const USER_SORT = {
+    identity: (u: User) => `${u.lastName}, ${u.firstName}`,
+    role: (u: User) => u.role,
+    username: (u: User) => u.username,
+    status: (u: User) => (u.isDefaultPassword ? 0 : 1),
+};
 
 export const AdminPanel: React.FC = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -15,6 +23,7 @@ export const AdminPanel: React.FC = () => {
     const [username, setUsername] = useState('');
     const [error, setError] = useState('');
     const [tempPassword, setTempPassword] = useState<{userId: string, pwd: string} | null>(null);
+    const { sorted: sortedUsers, sort, toggleSort } = useSortable(users, USER_SORT);
 
     useEffect(() => {
         setUsers(getUsers());
@@ -78,15 +87,15 @@ export const AdminPanel: React.FC = () => {
                 <table className="w-full text-left text-sm">
                     <thead>
                         <tr className="border-b border-border bg-surface text-gray-500 uppercase text-[10px] font-mono tracking-wider">
-                            <th className="px-6 py-4">Identity</th>
-                            <th className="px-6 py-4">Role / Title</th>
-                            <th className="px-6 py-4">Username</th>
-                            <th className="px-6 py-4">Status</th>
+                            <SortableTh label="Identity" sortKey="identity" sort={sort} onSort={toggleSort} className="px-6 py-4" />
+                            <SortableTh label="Role / Title" sortKey="role" sort={sort} onSort={toggleSort} className="px-6 py-4" />
+                            <SortableTh label="Username" sortKey="username" sort={sort} onSort={toggleSort} className="px-6 py-4" />
+                            <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggleSort} className="px-6 py-4" />
                             <th className="px-6 py-4 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border/50">
-                        {users.map(user => (
+                        {sortedUsers.map(user => (
                             <tr key={user.id} className="hover:bg-white/5 transition-colors">
                                 <td className="px-6 py-4">
                                     <div className="font-bold text-white text-base">{user.lastName}, {user.firstName}</div>

@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { PurchaseRequest, RequestStatus, Message, Priority, UserRole, ApprovalEvent } from '../types';
 import { ArrowLeft, Send, Paperclip, Printer, Trash2, CheckCircle, XCircle, Clock, AlertCircle, Edit, File, X, Image as ImageIcon, Download, FileText, Search } from 'lucide-react';
 import { addMessage, processApproval, deleteRequest } from '../services/db';
-import { getItemCategory, CATEGORY_STYLES, Highlight } from '../services/itemCategory';
+import { getItemCategory, CATEGORY_STYLES } from '../services/itemCategory';
+import { Highlight, fuzzyMatch } from '../services/tableTools';
 
 interface RequestDetailProps {
   request: PurchaseRequest;
@@ -27,13 +28,10 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request, currentUs
   }, [searchTerm]);
 
   const visibleItems = useMemo(() => {
-    const q = manifestSearch.trim().toLowerCase();
-    if (!q) return request.items;
-    const tokens = q.split(/\s+/).filter(Boolean);
-    return request.items.filter(it => {
-      const blob = [it.name, it.description, it.vendor, it.mfgPartNumber, it.buildCell || '', getItemCategory(it)].join(' ').toLowerCase();
-      return tokens.every(t => blob.includes(t));
-    });
+    if (!manifestSearch.trim()) return request.items;
+    return request.items.filter(it =>
+      fuzzyMatch([it.name, it.description, it.vendor, it.mfgPartNumber, it.buildCell || '', getItemCategory(it)].join(' '), manifestSearch)
+    );
   }, [request.items, manifestSearch]);
 
   useEffect(() => {

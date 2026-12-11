@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PurchaseRequest, RequestStatus, Priority, UserRole, ExplorerFilters } from '../types';
 import { Search, Plus, Clock, FileText, CheckCircle, Package, Truck, XCircle, AlertCircle, AlertTriangle, ArrowRight } from 'lucide-react';
-import { Highlight } from '../services/itemCategory';
+import { Highlight, fuzzyMatch, useSortable, SortableTh } from '../services/tableTools';
 
 interface DashboardProps {
   requests: PurchaseRequest[];
@@ -13,12 +13,6 @@ interface DashboardProps {
   onNew: () => void;
   onOpenExplorer: (filters: ExplorerFilters) => void;
 }
-
-// Fuzzy-ish search: all tokens in query must appear somewhere in the target string
-const fuzzyMatch = (target: string, query: string): boolean => {
-  const t = target.toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every(token => t.includes(token));
-};
 
 const prMatchesSearch = (r: PurchaseRequest, query: string): boolean => {
   if (!query.trim()) return true;
@@ -75,7 +69,27 @@ const PriorityBadge = ({ priority }: { priority: Priority }) => {
   return <span className={`text-base font-mono uppercase ${styles[priority]}`}>{priority}</span>;
 };
 
+const PRIORITY_RANK: Record<Priority, number> = {
+  [Priority.LOW]: 0,
+  [Priority.NORMAL]: 1,
+  [Priority.HIGH]: 2,
+  [Priority.CRITICAL]: 3,
+};
+
+const REQUEST_SORT = {
+  id: (r: PurchaseRequest) => r.id,
+  workcell: (r: PurchaseRequest) => r.projectCode,
+  requester: (r: PurchaseRequest) => r.requesterName,
+  items: (r: PurchaseRequest) => r.items.length,
+  total: (r: PurchaseRequest) => r.totalAmount,
+  status: (r: PurchaseRequest) => r.status,
+  priority: (r: PurchaseRequest) => PRIORITY_RANK[r.priority] ?? 0,
+  deadline: (r: PurchaseRequest) => new Date(r.neededByDate).getTime() || 0,
+};
+
 const RequestTable = ({ requests, onSelect, searchTerm, onOpenWorkcell }: { requests: PurchaseRequest[], onSelect: (id: string) => void, searchTerm: string, onOpenWorkcell: (wc: string) => void }) => {
+    const { sorted, sort, toggleSort } = useSortable(requests, REQUEST_SORT);
+    const th = 'px-6 py-4 font-medium';
     if (requests.length === 0) {
         return <div className="p-14 text-center border border-dashed border-border text-gray-600 font-mono text-lg">NO DATA AVAILABLE</div>
     }
@@ -84,24 +98,24 @@ const RequestTable = ({ requests, onSelect, searchTerm, onOpenWorkcell }: { requ
           <table className="w-full text-left text-base">
             <thead>
               <tr className="border-b border-border bg-surface text-gray-400 uppercase text-sm font-mono tracking-wider">
-                <th className="px-6 py-4 font-medium">ID</th>
-                <th className="px-6 py-4 font-medium">Workcell</th>
-                <th className="px-6 py-4 font-medium">Requester</th>
-                <th className="px-6 py-4 font-medium">Items</th>
-                <th className="px-6 py-4 font-medium">Total</th>
-                <th className="px-6 py-4 font-medium">Status</th>
-                <th className="px-6 py-4 font-medium">Priority</th>
-                <th className="px-6 py-4 font-medium">Deadline</th>
+                <SortableTh label="ID" sortKey="id" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Workcell" sortKey="workcell" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Requester" sortKey="requester" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Items" sortKey="items" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Total" sortKey="total" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Priority" sortKey="priority" sort={sort} onSort={toggleSort} className={th} />
+                <SortableTh label="Deadline" sortKey="deadline" sort={sort} onSort={toggleSort} className={th} />
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-               {requests.map((req) => (
+               {sorted.map((req) => (
                 <tr 
                     key={req.id} 
                     onClick={() => onSelect(req.id)}
                     className="hover:bg-white/5 cursor-pointer transition-colors group"
                 >
-                  <td className="px-6 py-5 font-mono text-base text-gray-400 group-hover:text-white transition-colors">{req.id}</td>
+                  <td className="px-6 py-5 font-mono text-base text-gray-400 group-hover:text-white transition-colors"><Highlight text={req.id} term={searchTerm} /></td>
                   <td className="px-6 py-5 font-semibold text-white text-base">
                     <button
                       onClick={(e) => { e.stopPropagation(); onOpenWorkcell(req.projectCode); }}

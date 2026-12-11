@@ -53,37 +53,3 @@ export function getItemCategory(item: Pick<LineItem, 'itemType' | 'name' | 'desc
 }
 
 export const ALL_CATEGORIES: ItemCategory[] = ['Consumable', 'Tool', 'Other'];
-
-/**
- * Highlight occurrences of `term` within `text`. Multi-token (space separated),
- * case-insensitive. Returns the original string when there is no term.
- */
-export const Highlight: React.FC<{ text: string; term?: string; className?: string }> = ({ text, term, className }) => {
-  if (!term || !term.trim() || !text) return <>{text}</>;
-
-  const tokens = term
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); // escape regex
-
-  if (tokens.length === 0) return <>{text}</>;
-
-  const splitRe = new RegExp(`(${tokens.join('|')})`, 'gi');
-  const testRe = new RegExp(`^(?:${tokens.join('|')})$`, 'i');
-  const parts = text.split(splitRe);
-
-  return (
-    <>
-      {parts.map((part, i) =>
-        part && testRe.test(part) ? (
-          <mark key={i} className={className || 'bg-yellow-400/30 text-inherit rounded-sm px-0.5'}>
-            {part}
-          </mark>
-        ) : (
-          <React.Fragment key={i}>{part}</React.Fragment>
-        )
-      )}
-    </>
-  );
-};

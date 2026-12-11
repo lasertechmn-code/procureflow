@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { PurchaseRequest, RequestStatus, ExplorerFilters } from '../types';
 import { BarChart, DollarSign, Clock, List, Download, User } from 'lucide-react';
+import { useSortable, SortableTh } from '../services/tableTools';
+
+const TRANSACTION_SORT = {
+  id: (r: PurchaseRequest) => r.id,
+  date: (r: PurchaseRequest) => new Date(r.createdAt).getTime() || 0,
+  requester: (r: PurchaseRequest) => r.requesterName,
+  project: (r: PurchaseRequest) => r.projectCode,
+  items: (r: PurchaseRequest) => r.items.length,
+  status: (r: PurchaseRequest) => r.status,
+  amount: (r: PurchaseRequest) => r.totalAmount,
+};
 
 interface AnalyticsProps {
   requests: PurchaseRequest[];
@@ -17,6 +28,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
   );
 
   const activeRequests = viewMode === 'personal' ? myRequests : requests;
+  const { sorted: sortedRequests, sort, toggleSort } = useSortable(activeRequests, TRANSACTION_SORT);
 
   const stats = useMemo<{
     totalSpend: number;
@@ -236,17 +248,17 @@ export const Analytics: React.FC<AnalyticsProps> = ({ requests, currentUserName,
               <table className="w-full text-left text-base">
                   <thead className="bg-black/20 text-gray-400">
                       <tr>
-                          <th className="px-6 py-3 font-medium">ID</th>
-                          <th className="px-6 py-3 font-medium">Date</th>
-                          <th className="px-6 py-3 font-medium">Requester</th>
-                          <th className="px-6 py-3 font-medium">Project</th>
-                          <th className="px-6 py-3 font-medium">Items</th>
-                          <th className="px-6 py-3 font-medium">Status</th>
-                          <th className="px-6 py-3 font-medium text-right">Amount</th>
+                          <SortableTh label="ID" sortKey="id" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Date" sortKey="date" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Requester" sortKey="requester" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Project" sortKey="project" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Items" sortKey="items" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium" />
+                          <SortableTh label="Amount" sortKey="amount" sort={sort} onSort={toggleSort} className="px-6 py-3 font-medium text-right" align="right" />
                       </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                      {activeRequests.map(r => {
+                      {sortedRequests.map(r => {
                           const isMe = r.requesterName === currentUserName;
                           return (
                           <tr key={r.id} className={`transition-colors ${isMe && viewMode === 'global' ? 'bg-brand/5 hover:bg-brand/10' : 'hover:bg-white/5'}`}>

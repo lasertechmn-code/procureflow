@@ -1,5 +1,5 @@
 // Electron main process for ProcureFlow desktop app.
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('node:path');
 
 const isDev = !!process.env.ELECTRON_DEV;
@@ -72,6 +72,15 @@ function createMainWindow() {
 }
 
 app.whenReady().then(() => {
+  // Windows Electron bug: after alert()/confirm() the page stops accepting keyboard input until the window is refocused.
+  ipcMain.on('pf:refocus', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return;
+    win.blur();
+    win.focus();
+    event.sender.focus();
+  });
+
   createSplash();
   createMainWindow();
 

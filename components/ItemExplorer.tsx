@@ -1,7 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { PurchaseRequest, RequestStatus, ExplorerFilters } from '../types';
 import { Search, X, SlidersHorizontal, Package, ExternalLink } from 'lucide-react';
-import { getItemCategory, CATEGORY_STYLES, ALL_CATEGORIES, Highlight, ItemCategory } from '../services/itemCategory';
+import { getItemCategory, CATEGORY_STYLES, ALL_CATEGORIES, ItemCategory } from '../services/itemCategory';
+import { Highlight, fuzzyMatch, useSortable, SortableTh } from '../services/tableTools';
 
 interface FlatItem {
   reqId: string;
@@ -31,9 +32,17 @@ interface ItemExplorerProps {
   onOpenRequest: (id: string) => void;
 }
 
-const fuzzy = (target: string, query: string) => {
-  const t = target.toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every(tok => t.includes(tok));
+const ITEM_SORT = {
+  item: (i: FlatItem) => i.name,
+  type: (i: FlatItem) => i.category,
+  workcell: (i: FlatItem) => i.workcell,
+  supplier: (i: FlatItem) => i.vendor,
+  requester: (i: FlatItem) => i.requesterName,
+  date: (i: FlatItem) => new Date(i.date).getTime() || 0,
+  unit: (i: FlatItem) => i.pricePerUnit,
+  qty: (i: FlatItem) => i.quantity,
+  total: (i: FlatItem) => i.lineTotal,
+  pr: (i: FlatItem) => i.reqId,
 };
 
 export const ItemExplorer: React.FC<ItemExplorerProps> = ({ requests, initialFilters, searchTerm, onSearchChange, onOpenRequest }) => {
@@ -88,7 +97,7 @@ export const ItemExplorer: React.FC<ItemExplorerProps> = ({ requests, initialFil
     return flatItems.filter(i => {
       if (searchTerm.trim()) {
         const blob = [i.name, i.description, i.vendor, i.mfgPartNumber, i.workcell, i.requesterName, i.category].join(' ');
-        if (!fuzzy(blob, searchTerm)) return false;
+        if (!fuzzyMatch(blob, searchTerm)) return false;
       }
       if (filters.workcell && i.workcell !== filters.workcell) return false;
       if (filters.requester && i.requesterName !== filters.requester) return false;
@@ -107,6 +116,7 @@ export const ItemExplorer: React.FC<ItemExplorerProps> = ({ requests, initialFil
   }, [flatItems, filters, searchTerm]);
 
   const totalValue = useMemo(() => filtered.reduce((a, i) => a + i.lineTotal, 0), [filtered]);
+  const { sorted, sort, toggleSort } = useSortable(filtered, ITEM_SORT);
 
   const setF = (patch: Partial<ExplorerFilters>) => setFilters(prev => ({ ...prev, ...patch }));
   const clearAll = () => { setFilters({}); onSearchChange(''); };
@@ -214,22 +224,22 @@ export const ItemExplorer: React.FC<ItemExplorerProps> = ({ requests, initialFil
         <table className="w-full text-left text-base">
           <thead>
             <tr className="border-b border-border bg-surface text-gray-400 uppercase text-xs font-mono tracking-wider">
-              <th className="px-4 py-3 font-medium">Item</th>
-              <th className="px-4 py-3 font-medium">Type</th>
-              <th className="px-4 py-3 font-medium">Workcell</th>
-              <th className="px-4 py-3 font-medium">Supplier / PN</th>
-              <th className="px-4 py-3 font-medium">Requester</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium text-right">Unit</th>
-              <th className="px-4 py-3 font-medium text-right">Qty</th>
-              <th className="px-4 py-3 font-medium text-right">Total</th>
-              <th className="px-4 py-3 font-medium">PR</th>
+              <SortableTh label="Item" sortKey="item" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Type" sortKey="type" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Workcell" sortKey="workcell" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Supplier / PN" sortKey="supplier" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Requester" sortKey="requester" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Date" sortKey="date" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
+              <SortableTh label="Unit" sortKey="unit" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium text-right" align="right" />
+              <SortableTh label="Qty" sortKey="qty" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium text-right" align="right" />
+              <SortableTh label="Total" sortKey="total" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium text-right" align="right" />
+              <SortableTh label="PR" sortKey="pr" sort={sort} onSort={toggleSort} className="px-4 py-3 font-medium" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border/50">
             {filtered.length === 0 ? (
               <tr><td colSpan={10} className="p-12 text-center text-gray-600 font-mono">NO ITEMS MATCH YOUR FILTERS</td></tr>
-            ) : filtered.map(i => {
+            ) : sorted.map(i => {
               const cat = CATEGORY_STYLES[i.category];
               return (
                 <tr key={`${i.reqId}-${i.itemId}`} onClick={() => onOpenRequest(i.reqId)} className="hover:bg-white/5 cursor-pointer transition-colors group">
@@ -275,7 +285,7 @@ export const ItemExplorer: React.FC<ItemExplorerProps> = ({ requests, initialFil
                       onClick={(e) => { e.stopPropagation(); setF({ requester: i.requesterName }); }}
                       className="text-gray-400 hover:text-brand hover:underline transition-colors text-left"
                       title={`See all ${i.requesterName} items`}
-                    >{i.requesterName}</button>
+                    ><Highlight text={i.requesterName} term={searchTerm} /></button>
                   </td>
                   <td className="px-4 py-3 text-xs font-mono text-gray-500">{new Date(i.date).toLocaleDateString()}</td>
                   <td className="px-4 py-3 text-right font-mono text-sm text-gray-300">${i.pricePerUnit.toFixed(2)}</td>
